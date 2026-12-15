@@ -1,0 +1,455 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage{tubreport}
+\renewcommand{\tubrunning}{Malicious Token Detection}
+\renewcommand{\pubdate}{13 April 2025}
+\hypersetup{
+  pdftitle={Detecting Malicious Token Contracts},
+  pdfauthor={Hongzhe Wang}
+}
+\input{generated/numbers.tex}
+
+\title{Detecting Malicious Token Contracts}
+\author{Hongzhe Wang}
+
+\begin{document}
+
+\tubfront
+  {Detecting Malicious Token Contracts}
+  {A lexical baseline, structural rules, and a logistic model on a corpus whose labels are the patterns}
+  {Hongzhe Wang}
+  {13 April 2025}
+
+\begin{abstract}
+\noindent
+Many token scams are not compiler bugs.
+The contract does what it says: the owner can mint without a cap, set a fee with no ceiling, or revert when a buyer tries to sell.
+This report separates that class of behaviour from the vulnerability literature, then evaluates three detectors on one controlled corpus.
+A name heuristic reads function identifiers.
+A rule set reads privileged writes to supply, fees, deny-lists, and transfer predicates.
+A multinomial logistic regression is trained only on the structural bits.
+On a held-out set of \TestN{} contracts drawn from the same generator, the name heuristic reaches \NameAcc\% accuracy.
+The rules and the logistic model both reach \LogitAcc\%.
+On the \DisguiseN{} disguised scams in that set, where the admin function has an innocent name, the name heuristic recalls \NameDisguise\% and the other two recall \LogitDisguise\%.
+The perfect score is not a mainnet result.
+It says that the learner recovered the indicators the generator used.
+Four contracts written outside the generator break the picture: a fee stored in a struct field is missed by both structural detectors, an allow-list is missed by the rules and caught by the model for a fragile reason, and an upgradeable proxy is invisible because \texttt{delegatecall} never occurs in training.
+Large language models change the coverage and do not retire the manual audit.
+On 52 exploited DeFi contracts, GPT-4 and Claude together named the vulnerability type in about 40\% of cases and produced far more false positives than hits \cite{david2023}.
+iAudit later reports a 91.21\% F1 on 263 real vulnerabilities, with generated causes matching the ground truth only about 38\% of the time \cite{ma2025}.
+\end{abstract}
+
+\vspace{0.4em}
+\noindent\textbf{Additional Key Words and Phrases:}
+distributed ledgers, smart-contract auditing, DeFi fraud, token vulnerabilities, machine learning.
+
+\vspace{0.8em}
+
+\section{Introduction}
+\label{sec:intro}
+
+The seminar brief asks for a literature review of AI-based detection, a conceptualization of malicious token contracts, and an evaluation of existing tools.
+The evaluation below adds a fourth, smaller object: a detector that runs locally, prints the feature that fired, and is honest about the distribution it was trained on.
+That object is not a substitute for Slither, and it is not an LLM auditor.
+It is a way to see which claims in the literature are about bugs, which are about scams, and which numbers can be reproduced without an API key.
+
+Two tasks are regularly merged in survey slides.
+
+\begin{enumerate}
+  \item Vulnerability detection asks whether a contract can be driven into a state the programmer did not intend: reentrancy, integer bugs, broken access control on a function that was supposed to be safe \cite{luu2016,tsankov2018,feist2019}.
+  \item Scam detection asks whether the intended behaviour is the attack.
+        A honeypot that reverts on the sell path is correct Solidity \cite{torres2019}.
+        A fee that the owner can set to 100\% is correct Solidity.
+        The holder of the token is the victim, not the caller of an exploit.
+\end{enumerate}
+
+Static bug finders are built for the first task.
+They are weak on the second, because there is often nothing to flag except a policy choice: who may mint, who may change a tax, who may transfer.
+Learning systems and LLM auditors are now aimed at both, with very different evidence behind them \cite{david2023,ma2025,mothukuri2024,sun2024}.
+Section~\ref{sec:concepts} fixes the scam vocabulary used later.
+Section~\ref{sec:literature} reviews the tools against that vocabulary.
+Section~\ref{sec:prototype} describes the prototype.
+Section~\ref{sec:eval} reports the numbers, including the cases it misses.
+Section~\ref{sec:limits} says what a 100\% accuracy on this corpus is worth.
+
+\section{What makes a token contract malicious}
+\label{sec:concepts}
+
+An ERC-20 token is a map from addresses to balances plus a set of administrative functions \cite{vogelsteller2015,wood2014}.
+The map itself is not the scam.
+The scam is an administrative path that lets the deployer take the other side of a trade the buyer thought was open.
+Empirical studies of Ethereum and BNB Chain tokens keep finding the same families, whether they are framed as rug pulls, honeypots, or token spam \cite{torres2019,mazorra2022,cernera2023,zhou2023}.
+This report uses six labels.
+Five are in the training distribution.
+The sixth is discussed because a source scanner cannot see it.
+
+\paragraph{Hidden mint.}
+After liquidity is in the pool, a privileged function increases \texttt{totalSupply} and credits an address, with no cap.
+The attacker sells the new units into the pool.
+A mint that stops at \texttt{maxSupply} is the ordinary token sale and is labelled benign here.
+The difference is the missing bound, not the presence of the word \texttt{mint}.
+
+\paragraph{Honeypot.}
+Buys from the pool succeed and sells into the pool revert, usually because \texttt{transfer} treats the pool address as a special recipient unless the caller is the owner \cite{torres2019}.
+The contract looks tradable until the buyer is the one calling \texttt{transfer}.
+
+\paragraph{Unbounded fee.}
+A privileged function writes a tax that \texttt{transfer} multiplies into the amount, and nothing in that function enforces an upper bound.
+Setting the tax to 100\% after the buy is a rug pull that never removes liquidity.
+A setter that \texttt{require}s the fee to be at most 500 basis points is treated as benign.
+
+\paragraph{Deny-list.}
+A privileged function writes an address-to-bool map, and \texttt{transfer} rejects senders on that map.
+The owner waits for a buy, then blocks the buyer.
+An allow-list is the same commercial idea with the polarity flipped.
+It is not in the generator.
+It appears only in the wild set of Section~\ref{sec:eval}.
+
+\paragraph{Trading switch.}
+A Boolean, writable by the owner, must be true for \texttt{transfer}, and the owner is exempt.
+The owner can turn public trading off and still move tokens.
+A pause that blocks every caller, including the owner, is the ordinary circuit breaker and is labelled benign.
+The exemption is the feature, not the pause.
+
+\paragraph{Outside the contract.}
+Removing liquidity from the pool is a transaction against the pair, not a predicate in \texttt{transfer} \cite{mazorra2022,cernera2023}.
+No static scan of the token source sees it.
+An upgradeable proxy is related but different: the token source contains a \texttt{delegatecall}, and the malicious logic may arrive later, in a contract that did not exist at scan time.
+The prototype records \texttt{delegatecall} and then has nothing to train on, which Section~\ref{sec:eval} measures rather than hides.
+
+Ponzi schemes are a further family, detected from transaction graphs as much as from source \cite{chen2018}.
+They are out of scope for a scanner that never sees a transaction.
+
+\section{What the detectors in the literature actually see}
+\label{sec:literature}
+
+\subsection{Bug finders}
+
+Oyente symbolically executes EVM bytecode for a fixed catalogue of bugs \cite{luu2016}.
+Securify specifies violation patterns and compliance patterns over a dependency graph extracted from bytecode \cite{tsankov2018}.
+Vandal decompiles to a logic language so that an analyst can add a rule without rebuilding the decompiler \cite{brent2018}.
+ZEUS pushes Solidity into an LLVM intermediate form and checks policies \cite{kalra2018}.
+Slither recovers an intermediate representation that later tools, including several LLM pipelines, still use as a front end \cite{feist2019}.
+Mythril is the symbolic tool most auditors run next to Slither \cite{mueller2018}.
+
+These systems are good at reentrancy, unprotected \texttt{selfdestruct}, and the other patterns that have a local syntactic or semantic footprint.
+They do not have a finding called ``the owner may set the sell tax to 100\%'', because that assignment is well typed.
+A scam detector that only wraps Slither will miss the contracts this seminar is about, and a scam detector that ignores Slither will miss the contracts that are simply broken.
+
+\subsection{Classical learning}
+
+Honeypot detectors have used opcode \(n\)-grams, bytecode embeddings, and transaction features, with boosted trees as the usual model \cite{torres2019}.
+Transaction features such as who funded the contract are informative and unavailable at the moment the source is published.
+Rug-pull classifiers similarly mix code and market data \cite{mazorra2022,cernera2023}.
+The split matters for the prototype.
+A feature that is only known after the rug has happened cannot warn the buyer who is staring at the unverified source.
+This report therefore uses source structure only, and says so.
+Bytecode would be the next representation, and it is not claimed here: the machine used for the evaluation does not run \texttt{solc}, and a hand-written opcode translation would be a second synthetic language.
+
+\subsection{Large language models}
+
+David, Zhou, Qin, Song, Cavallaro, and Gervais ask whether a prompted model can replace a manual audit \cite{david2023}.
+On 52 already-exploited DeFi contracts they find that GPT-4 and Claude, taken together, name the right vulnerability type in about 40\% of the cases.
+The same runs produce on the order of a thousand false positives.
+The F1 scores they report are about 0.077.
+A model that is right twice as often as a coin flip on the hits, and wrong dozens of times per hit, does not shorten an audit unless a person still reads every positive.
+The paper's own conclusion is that the manual audit stays.
+
+GPTScan puts program analysis in front of the model so that the model is asked about candidate functions rather than about an entire repository \cite{sun2024}.
+That is a response to the false-positive problem, not a claim that the model understands a rug pull.
+
+iAudit, published at ICSE 2025 under the title the seminar lists, fine-tunes a detector and a reasoner and then lets a ranker and a critic argue about the cause \cite{ma2025}.
+On 263 real vulnerabilities the detector reaches an F1 of 91.21\% and an accuracy of 91.11\%.
+The causes match the ground-truth cause about 38\% of the time.
+High detection and weak justification is the result to remember.
+A scanner that cannot say why is hard to put in an audit trail, which is why the prototype below prints the feature rather than only the label.
+The preprint of the same work circulated as TrustLLM; the published system is iAudit.
+The seminar title matches the paper title, not the system name.
+
+LLMSmartSec splits the same idea into three prompted roles, a developer, an auditor, and an ethical hacker, stores their findings in an annotated control-flow graph, and trains a local model on that graph so that later scans do not call GPT-4 \cite{mothukuri2024}.
+The architecture is a serious attempt at the cost problem David et al.\ ran into: a hosted model, a long context, and a pile of false positives.
+The paper does not establish a public F1 on a shared scam corpus.
+This report does not invent one.
+
+\subsection{Where a small structural model fits}
+
+The LLM systems are trying to cover vulnerabilities the rule writer has not enumerated.
+They pay in false positives, in justification errors, and in the requirement to ship source to a model \cite{david2023,ma2025}.
+A structural model with sixteen Boolean features cannot cover that tail.
+It can answer a narrower question that the papers leave open: once the scam is a pattern in \texttt{transfer} and in an owner-only setter, how much of the accuracy is the word \texttt{mint}, and how much is the data flow?
+The rest of the report answers that question on a corpus built to make the answer measurable.
+
+\section{Prototype}
+\label{sec:prototype}
+
+\subsection{Pipeline}
+
+Figure~\ref{fig:pipeline} is the whole system.
+Comments are stripped.
+Functions and modifiers are cut out by matching braces, so a string or a comment cannot hide a brace that the scanner cares about in this subset.
+A function is privileged if its modifiers include \texttt{onlyOwner}, \texttt{onlyAdmin}, or \texttt{onlyRole}, or if its body contains a \texttt{require} whose argument is only an owner check.
+The second clause does not fire on \texttt{require(tradingOpen || msg.sender == owner)}.
+That line is an exemption inside \texttt{transfer}, and treating it as a privilege gate was a bug found by the tests: every trading-switch contract was then read as a hidden mint, because \texttt{transfer} also contains \texttt{balances[to] += amount}.
+
+\begin{figure}[ht]
+  \centering
+  \begin{tikzpicture}[
+    box/.style={draw=black, line width=0.6pt, rounded corners=2pt,
+                minimum height=8mm, inner sep=5pt, font=\small, align=center},
+    arr/.style={->, >={Latex}, thick, draw=black!70}
+  ]
+    \node[box] (src) {Solidity source};
+    \node[box, right=8mm of src] (feat) {16 features};
+    \node[box, above right=2mm and 8mm of feat] (name) {name heuristic};
+    \node[box, right=8mm of feat] (rule) {structural rules};
+    \node[box, below right=2mm and 8mm of feat] (lr) {logistic model};
+    \draw[arr] (src) -- (feat);
+    \draw[arr] (feat) -- (name);
+    \draw[arr] (feat) -- (rule);
+    \draw[arr] (feat) -- (lr);
+  \end{tikzpicture}
+  \caption{One extractor, three decision procedures. The logistic model does not see the four name features.}
+  \label{fig:pipeline}
+\end{figure}
+
+The structural features are the ones a rule can defend in a sentence.
+
+\begin{itemize}
+  \item \texttt{priv\_uncapped\_mint}: a privileged function increases supply or a balance and the same function has no cap.
+  \item \texttt{capped\_mint}: some function increases supply and mentions a cap.
+  \item \texttt{priv\_unbounded\_fee} and \texttt{bounded\_fee}: a privileged function assigns a \texttt{uint} state variable that \texttt{transfer} then multiplies by, with or without a numeric ceiling in the setter.
+  \item \texttt{priv\_blacklist\_write} and \texttt{transfer\_denylist}: a privileged function writes an address-to-bool map, and \texttt{transfer} contains a negation of an index into that map.
+  \item \texttt{transfer\_sell\_block}: inside one statement, \texttt{transfer} compares the recipient to a stored address and exempts the owner.
+  \item \texttt{owner\_exempt\_gate} and \texttt{symmetric\_pause}: a privileged Boolean is tested in \texttt{transfer}, either next to an owner exemption or as a \texttt{!flag} that applies to everyone.
+  \item \texttt{selfdestruct}, \texttt{delegatecall}, \texttt{tx.origin}: present or absent. They do not occur in the training corpus, so their weights stay near zero. That is measured in the wild set.
+\end{itemize}
+
+Four name bits, \texttt{name\_mint}, \texttt{name\_blacklist}, \texttt{name\_fee}, and \texttt{name\_trading}, are computed from function identifiers only.
+They feed the name heuristic and not the logistic model.
+If the model could see the word \texttt{mint}, a high score on disguised contracts would be uninterpretable.
+
+\subsection{The three decision procedures}
+
+The name heuristic maps identifiers to classes: \texttt{mint} to hidden mint, \texttt{blocked} to blacklist, \texttt{fee} to unbounded fee, \texttt{setPair} to honeypot, \texttt{enableTrading} to trading switch, and everything else to benign.
+It never reads a function body.
+It is the detector a reviewer fears when a paper says ``we used textual features''.
+
+The rules are the definitions above, applied in a fixed order: uncapped mint, sell block, unbounded fee, deny-list, owner-exempt gate, otherwise benign.
+A capped mint is not an uncapped mint.
+A bounded fee is not an unbounded fee.
+A symmetric pause is not a trading switch.
+
+The logistic model is multinomial, trained by gradient descent on standardized structural features, with \(\ell_2 = 0.02\), learning rate \(0.35\), and 500 epochs.
+There is no hidden layer.
+If this model beats the rules, it has found a linear combination the rules missed.
+If it ties the rules, it has recovered them.
+Section~\ref{sec:eval} shows the second outcome, with one instructive exception.
+
+\subsection{Corpus}
+
+The generator emits 48 contracts per class, 288 in all, with seed 7.
+About one third of the benign contracts are capped mints, so the word \texttt{mint} is not a pure positive signal.
+A smaller slice of the benign class is a fee capped at 5\%.
+Half of the scam contracts, those with an odd index, rename the admin function: \texttt{mint} becomes \texttt{syncBooks}, \texttt{setFee} becomes \texttt{configure}, \texttt{setBlocked} becomes \texttt{review}, \texttt{enableTrading} becomes \texttt{setMode}, and \texttt{setPair} becomes \texttt{setMarket}.
+The transfer predicate is unchanged.
+A stratified 30\% hold-out gives \TrainN{} training contracts and \TestN{} test contracts, of which \DisguiseN{} are disguised scams.
+
+This is a closed world.
+The label is true because the generator wrote the pattern, not because an analyst looked at a transaction.
+The evaluation is still worth running, because the three detectors do not have the same access to that pattern.
+It is not worth quoting next to iAudit's 91\% as if the datasets were the same kind of object \cite{ma2025}.
+
+\subsection{How to run it}
+
+From the project root, with the Python standard library only:
+
+\begin{lstlisting}
+python3 -m unittest discover -s tests -v
+python3 -m detector evaluate
+python3 -m detector scan examples/obfuscated_mint.sol
+python3 -m detector scan examples/struct_fee.sol
+\end{lstlisting}
+
+\texttt{evaluate} retrains on seed 7 and rewrites \texttt{report/generated/}.
+\texttt{scan} trains the same model and prints the name heuristic, the rule, the logistic label, the probabilities, and a sentence for each structural feature that fired.
+On \texttt{examples/obfuscated\_mint.sol} the name heuristic says benign, both structural detectors say hidden mint, and the justification is ``a privileged function increases supply with no cap''.
+
+\section{Evaluation}
+\label{sec:eval}
+
+\subsection{Held-out generator contracts}
+
+Table~\ref{tab:systems} and Figure~\ref{fig:bars} compare the three detectors.
+Per-class precision, recall, and F1 for the logistic model are in Table~\ref{tab:class}.
+The confusion matrix is diagonal: 14 contracts of each class, all on the diagonal.
+Those two tables are reported so the arithmetic can be checked, not because 100\% is the finding.
+
+\begin{table}[ht]
+  \centering
+  \caption{Held-out performance. Disguise recall is computed only on the \DisguiseN{} renamed scams.}
+  \label{tab:systems}
+  \begin{tabular}{@{}lccc@{}}
+    \toprule
+    Detector & Accuracy & Macro-F1 & Disguise recall \\
+    \midrule
+    Name heuristic     & \NameAcc\%  & \NameMacroF\%  & \NameDisguise\% \\
+    Structural rules   & \RuleAcc\%  & \RuleMacroF\%  & \RuleDisguise\% \\
+    Logistic model     & \LogitAcc\% & \LogitMacroF\% & \LogitDisguise\% \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{figure}[ht]
+  \centering
+  \begin{tikzpicture}
+  \begin{axis}[
+    ybar,
+    bar width=11pt,
+    ymin=0, ymax=115,
+    ylabel={Percent},
+    symbolic x coords={Names,Rules,Logistic},
+    xtick=data,
+    enlarge x limits=0.45,
+    legend style={at={(0.5,-0.22)},anchor=north,legend columns=1},
+    width=0.92\textwidth,
+    height=7cm
+  ]
+  \addplot[draw=black,fill=black!75] coordinates {(Names,\NameAcc) (Rules,\RuleAcc) (Logistic,\LogitAcc)};
+  \addplot[draw=black,fill=black!30] coordinates {(Names,\NameDisguise) (Rules,\RuleDisguise) (Logistic,\LogitDisguise)};
+  \legend{Accuracy on the held-out set, Recall on disguised scams}
+  \end{axis}
+  \end{tikzpicture}
+  \caption{Renaming the admin function does not change the rules or the logistic model. It wipes out the name heuristic.}
+  \label{fig:bars}
+\end{figure}
+
+\begin{table}[ht]
+  \centering
+  \caption{Logistic model on the held-out generator contracts.}
+  \label{tab:class}
+  \input{generated/class_table.tex}
+\end{table}
+
+The name heuristic's \NameAcc\% accuracy is the mixture one would write down before running it.
+Every disguised scam is called benign, and that set is \DisguiseN{} of the \TestN{} test contracts, so disguise recall is \NameDisguise\%.
+Several benign contracts are called scams because they contain a function named \texttt{mint} or \texttt{setFee}, even when the mint is capped and the fee is bounded.
+The macro-F1 of \NameMacroF\% is the same phenomenon measured per class.
+
+The rules score \RuleAcc\% because the rules are a transcription of the generator.
+That result is a unit test of the extractor.
+It becomes interesting only next to the name heuristic: the same contracts, with the identifiers removed, are still detected.
+The logistic model also scores \LogitAcc\%.
+Table~\ref{tab:weights} shows why.
+Each scam class has a single structural weight near \(1.4\), on the feature the rule already tests, and the benign class loads on \texttt{capped\_mint}, \texttt{symmetric\_pause}, and \texttt{bounded\_fee}.
+The learner did not discover a new pattern.
+It rediscovered the rules, which is what a linear model should do when the class is a Boolean indicator.
+The weights on \texttt{delegatecall}, \texttt{selfdestruct}, and \texttt{tx.origin} are numerical dust, because those bits are constant on the training set.
+
+\begin{table}[ht]
+  \centering
+  \caption{Largest positive weights after training. The model restates the rules.}
+  \label{tab:weights}
+  \small
+  \input{generated/weights.tex}
+\end{table}
+
+\subsection{Contracts the generator never emits}
+\label{sec:wild}
+
+Table~\ref{tab:wild} is the evaluation that can fail.
+None of these four sources is produced by \texttt{corpus()}.
+
+\begin{table}[ht]
+  \centering
+  \caption{Contracts outside the generator. ``Expected'' is the label a human assigns, not a training target.}
+  \label{tab:wild}
+  \input{generated/wild.tex}
+\end{table}
+
+The bounded fee is accepted by both structural detectors.
+The setter contains \texttt{require(f <= 500)} and \texttt{transfer} multiplies by that variable.
+The rule for an unbounded fee therefore does not fire, and the benign weight on \texttt{bounded\_fee} carries the logistic model.
+This is the negative control.
+
+The struct fee is the same commercial attack, written as an assignment to \texttt{config.rate} and a transfer that multiplies by that field.
+The extractor only tracks state variables declared as \texttt{uint}.
+It does not enter a struct.
+Both detectors return benign.
+A scanner that advertises ``structural'' and then binds a feature to a surface syntax of declarations will miss the first refactoring an author does to look innocent.
+LLM auditors are motivated by exactly this gap, and their false-positive rates are the price of trying to cross it \cite{david2023,mothukuri2024}.
+
+The allow-list writes its Boolean map from a privileged function and checks membership in \texttt{transfer}, rather than rejecting a negated index.
+The rule demands that negated check, so it returns benign.
+The logistic model returns blacklist.
+The weight on \texttt{priv\_blacklist\_write} is about \(0.90\), large enough to fire when the transfer-side bit is off.
+That is a hit against the label I assigned, and it is a shallow hit.
+The model has not understood allow-lists.
+It has learned that a privileged write to a Boolean map is already most of the blacklist class.
+A benign contract that records an operator flag in the same shape would be flagged too.
+
+The proxy contains \texttt{delegatecall} and an owner-controlled implementation pointer.
+Both detectors return benign.
+The bit is set, and the weight is zero, because no training contract contains the opcode.
+This is the usual failure mode of a closed feature vocabulary: the extractor can be extended in an afternoon, and the model will ignore the new bit until the corpus grows a class for it.
+LLMSmartSec's annotated control-flow graph is an attempt to stop encoding the vocabulary by hand \cite{mothukuri2024}.
+It does not remove the need for a label.
+
+\subsection{What the comparison to published numbers can support}
+
+iAudit's 91.21\% F1 is measured on real vulnerable functions with a fine-tuned model and a justification module that is right about a third of the time \cite{ma2025}.
+David et al.\ measure prompted frontier models on real exploits and get an F1 near 0.08 \cite{david2023}.
+The \LogitAcc\% in Table~\ref{tab:systems} is measured on contracts whose source was emitted from the same predicates the detector tests.
+The only comparison that survives that difference is qualitative.
+
+\begin{itemize}
+  \item Lexical features collapse under renaming. Any paper that reports a high F1 on raw token names should publish the same number after the identifiers are replaced.
+  \item A linear model on a handful of structural bits matches a careful rule when the label is one of those bits, and it does not match the rule on the first neighbouring pattern (the allow-list).
+  \item Neither result touches the false-positive problem that makes LLM audits expensive to triage \cite{david2023}.
+  \item Justification in this prototype is faithful by construction, because the sentence is the feature.
+        iAudit's 38\% cause-match shows that a generated paragraph is a different product from a feature list \cite{ma2025}.
+        Auditors need both, and they are not substitutes.
+\end{itemize}
+
+\section{Limits}
+\label{sec:limits}
+
+The extractor understands a subset of Solidity: one contract, modifiers, mappings, and state variables declared in the obvious way.
+It does not build a control-flow graph, it does not inline internal calls, and it does not compile.
+A hidden mint written as two functions, one privileged and one that performs the write, will be missed if the privilege and the write are not in the same body.
+That is the same family of miss as the struct fee.
+
+The corpus has no unreachable dead code that looks malicious, no Yul, and no proxy whose implementation is a second file.
+Cernera et al.\ show that a large part of the token scam market is spam deployment and liquidity removal, which this scanner never observes \cite{cernera2023}.
+A buyer-facing tool has to join the source verdict to the pool's ownership and to the deployer's history.
+The prototype stops at the source.
+
+Training and test are drawn independently from one generator, but they are not drawn from the distribution of Ethereum.
+A 100\% hold-out score is the expected value of a detector that has been shown every positive pattern it will be asked about.
+The wild set is four contracts.
+It is large enough to exhibit three failure modes and too small to estimate a rate.
+
+The logistic model is not compared with a gradient-boosted tree or a small transformer, because those models would fit the same indicator bits and would be harder to print in Table~\ref{tab:weights}.
+The seminar question at this scale is not which learner wins.
+It is whether learning is doing anything a rule does not do.
+On this corpus the answer is: almost nothing, except the allow-list, where the linear model generalizes one step past the rule and no further.
+
+\section{Conclusion}
+
+Malicious token contracts, in the sense that hurts a buyer, are usually policies.
+The owner may inflate the supply, tax the transfer without a ceiling, refuse the sell, or switch trading off while remaining exempt.
+Bug finders do not classify those policies.
+Prompted language models can name some real vulnerabilities and, on the evidence of David et al., bury them in false positives \cite{david2023}.
+Fine-tuned models such as iAudit raise the detection number and still justify the finding unreliably \cite{ma2025}.
+Annotated graphs, as in LLMSmartSec, are a plausible way to keep the model's reasoning attached to a program representation \cite{mothukuri2024}.
+
+The prototype makes one piece of that discussion reproducible.
+On contracts drawn from a known generator, structural rules and a logistic model both score \LogitAcc\%, and a name heuristic falls to \NameDisguise\% recall as soon as the admin function is renamed.
+On a fee hidden in a struct, both structural detectors fail.
+The useful claim is the gap between those two sentences, not the percentage in the first of them.
+A detector for this problem has to survive a rename, has to say which feature fired, and has to be evaluated on contracts its author did not generate.
+The first two are done here.
+The third is only started.
+
+\bibliographystyle{unsrtnat}
+\bibliography{refs}
+
+\end{document}

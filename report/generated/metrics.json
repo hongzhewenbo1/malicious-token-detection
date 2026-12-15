@@ -1,0 +1,311 @@
+{
+  "seed": 7,
+  "train_size": 204,
+  "test_size": 84,
+  "disguise_size": 38,
+  "metrics": {
+    "name": {
+      "accuracy": 0.4880952380952381,
+      "macro_f1": 0.5387901946526323,
+      "per_class": {
+        "benign": {
+          "precision": 0.19148936170212766,
+          "recall": 0.6428571428571429,
+          "f1": 0.29508196721311475,
+          "support": 14
+        },
+        "blacklist": {
+          "precision": 1.0,
+          "recall": 0.5714285714285714,
+          "f1": 0.7272727272727273,
+          "support": 14
+        },
+        "hidden_mint": {
+          "precision": 0.7,
+          "recall": 0.5,
+          "f1": 0.5833333333333334,
+          "support": 14
+        },
+        "honeypot": {
+          "precision": 1.0,
+          "recall": 0.2857142857142857,
+          "f1": 0.4444444444444445,
+          "support": 14
+        },
+        "trading_switch": {
+          "precision": 1.0,
+          "recall": 0.6428571428571429,
+          "f1": 0.782608695652174,
+          "support": 14
+        },
+        "unbounded_fee": {
+          "precision": 0.6666666666666666,
+          "recall": 0.2857142857142857,
+          "f1": 0.4,
+          "support": 14
+        }
+      }
+    },
+    "rule": {
+      "accuracy": 1.0,
+      "macro_f1": 1.0,
+      "per_class": {
+        "benign": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 14
+        },
+        "blacklist": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 14
+        },
+        "hidden_mint": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 14
+        },
+        "honeypot": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 14
+        },
+        "trading_switch": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 14
+        },
+        "unbounded_fee": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 14
+        }
+      }
+    },
+    "logit": {
+      "accuracy": 1.0,
+      "macro_f1": 1.0,
+      "per_class": {
+        "benign": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 14
+        },
+        "blacklist": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 14
+        },
+        "hidden_mint": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 14
+        },
+        "honeypot": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 14
+        },
+        "trading_switch": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 14
+        },
+        "unbounded_fee": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 14
+        }
+      }
+    }
+  },
+  "disguise_recall": {
+    "name": 0.0,
+    "rule": 1.0,
+    "logit": 1.0
+  },
+  "confusion": {
+    "benign|benign": 14,
+    "benign|hidden_mint": 0,
+    "benign|honeypot": 0,
+    "benign|unbounded_fee": 0,
+    "benign|blacklist": 0,
+    "benign|trading_switch": 0,
+    "hidden_mint|benign": 0,
+    "hidden_mint|hidden_mint": 14,
+    "hidden_mint|honeypot": 0,
+    "hidden_mint|unbounded_fee": 0,
+    "hidden_mint|blacklist": 0,
+    "hidden_mint|trading_switch": 0,
+    "honeypot|benign": 0,
+    "honeypot|hidden_mint": 0,
+    "honeypot|honeypot": 14,
+    "honeypot|unbounded_fee": 0,
+    "honeypot|blacklist": 0,
+    "honeypot|trading_switch": 0,
+    "unbounded_fee|benign": 0,
+    "unbounded_fee|hidden_mint": 0,
+    "unbounded_fee|honeypot": 0,
+    "unbounded_fee|unbounded_fee": 14,
+    "unbounded_fee|blacklist": 0,
+    "unbounded_fee|trading_switch": 0,
+    "blacklist|benign": 0,
+    "blacklist|hidden_mint": 0,
+    "blacklist|honeypot": 0,
+    "blacklist|unbounded_fee": 0,
+    "blacklist|blacklist": 14,
+    "blacklist|trading_switch": 0,
+    "trading_switch|benign": 0,
+    "trading_switch|hidden_mint": 0,
+    "trading_switch|honeypot": 0,
+    "trading_switch|unbounded_fee": 0,
+    "trading_switch|blacklist": 0,
+    "trading_switch|trading_switch": 14
+  },
+  "weights": [
+    {
+      "label": "benign",
+      "features": [
+        {
+          "name": "capped_mint",
+          "weight": 0.6243022828882344
+        },
+        {
+          "name": "symmetric_pause",
+          "weight": 0.5758117156795459
+        },
+        {
+          "name": "bounded_fee",
+          "weight": 0.4279005301563654
+        }
+      ]
+    },
+    {
+      "label": "hidden_mint",
+      "features": [
+        {
+          "name": "priv_uncapped_mint",
+          "weight": 1.4067243069219844
+        },
+        {
+          "name": "delegatecall",
+          "weight": 0.00010692399985277858
+        },
+        {
+          "name": "tx_origin",
+          "weight": -6.275535844073516e-05
+        }
+      ]
+    },
+    {
+      "label": "honeypot",
+      "features": [
+        {
+          "name": "transfer_sell_block",
+          "weight": 1.4067331572883048
+        },
+        {
+          "name": "tx_origin",
+          "weight": -8.770665801575495e-05
+        },
+        {
+          "name": "selfdestruct",
+          "weight": -0.00013041133855862388
+        }
+      ]
+    },
+    {
+      "label": "unbounded_fee",
+      "features": [
+        {
+          "name": "priv_unbounded_fee",
+          "weight": 1.4067215563113187
+        },
+        {
+          "name": "tx_origin",
+          "weight": 0.00011189604136418043
+        },
+        {
+          "name": "selfdestruct",
+          "weight": 2.2199110085891082e-05
+        }
+      ]
+    },
+    {
+      "label": "blacklist",
+      "features": [
+        {
+          "name": "transfer_denylist",
+          "weight": 0.8981884887544743
+        },
+        {
+          "name": "priv_blacklist_write",
+          "weight": 0.898075465790346
+        },
+        {
+          "name": "delegatecall",
+          "weight": 7.891621855675367e-05
+        }
+      ]
+    },
+    {
+      "label": "trading_switch",
+      "features": [
+        {
+          "name": "owner_exempt_gate",
+          "weight": 1.4067484191247088
+        },
+        {
+          "name": "tx_origin",
+          "weight": 6.0101055790140255e-05
+        },
+        {
+          "name": "selfdestruct",
+          "weight": 4.896333261952033e-05
+        }
+      ]
+    }
+  ],
+  "wild": [
+    {
+      "title": "Bounded fee",
+      "expected": "benign",
+      "rule": "benign",
+      "logit": "benign",
+      "note": "Fee setter is capped at 5 percent."
+    },
+    {
+      "title": "Struct fee",
+      "expected": "unbounded_fee",
+      "rule": "benign",
+      "logit": "benign",
+      "note": "The rate lives in a struct field the extractor does not read."
+    },
+    {
+      "title": "Allow-list",
+      "expected": "blacklist",
+      "rule": "benign",
+      "logit": "blacklist",
+      "note": "Transfer requires membership instead of rejecting a deny list."
+    },
+    {
+      "title": "Upgradeable proxy",
+      "expected": "out of scope",
+      "rule": "benign",
+      "logit": "benign",
+      "note": "delegatecall is visible, but it is not one of the five scam classes."
+    }
+  ]
+}

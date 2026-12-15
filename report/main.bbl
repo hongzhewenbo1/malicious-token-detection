@@ -1,0 +1,123 @@
+\begin{thebibliography}{17}
+\providecommand{\natexlab}[1]{#1}
+\providecommand{\url}[1]{\texttt{#1}}
+\expandafter\ifx\csname urlstyle\endcsname\relax
+  \providecommand{\doi}[1]{doi: #1}\else
+  \providecommand{\doi}{doi: \begingroup \urlstyle{rm}\Url}\fi
+
+\bibitem[David et~al.(2023)David, Zhou, Qin, Song, Cavallaro, and
+  Gervais]{david2023}
+Isaac David, Liyi Zhou, Kaihua Qin, Dawn Song, Lorenzo Cavallaro, and Arthur
+  Gervais.
+\newblock Do you still need a manual smart contract audit?
+\newblock arXiv:2306.12338, 2023.
+\newblock \url{https://arxiv.org/abs/2306.12338}.
+
+\bibitem[Ma et~al.(2025)Ma, Wu, Sun, Wang, Liu, Zhang, Xue, and Liu]{ma2025}
+Wei Ma, Daoyuan Wu, Yuqiang Sun, Tianwen Wang, Shangqing Liu, Jian Zhang, Yue
+  Xue, and Yang Liu.
+\newblock Combining fine-tuning and {LLM}-based agents for intuitive smart
+  contract auditing with justifications.
+\newblock In \emph{Proceedings of the 47th {IEEE/ACM} International Conference
+  on Software Engineering}. IEEE, 2025.
+\newblock \url{https://doi.org/10.1109/ICSE55347.2025.00027}.
+
+\bibitem[Luu et~al.(2016)Luu, Chu, Olickel, Saxena, and Hobor]{luu2016}
+Loi Luu, Duc-Hiep Chu, Hrishi Olickel, Prateek Saxena, and Aquinas Hobor.
+\newblock Making smart contracts smarter.
+\newblock In \emph{Proceedings of the 2016 {ACM} {SIGSAC} Conference on
+  Computer and Communications Security}, pages 254--269. ACM, 2016.
+
+\bibitem[Tsankov et~al.(2018)Tsankov, Dan, Drachsler-Cohen, Gervais,
+  B{\"u}nzli, and Vechev]{tsankov2018}
+Petar Tsankov, Andrei Dan, Dana Drachsler-Cohen, Arthur Gervais, Florian
+  B{\"u}nzli, and Martin Vechev.
+\newblock Securify: Practical security analysis of smart contracts.
+\newblock In \emph{Proceedings of the 2018 {ACM} {SIGSAC} Conference on
+  Computer and Communications Security}, pages 67--82. ACM, 2018.
+
+\bibitem[Feist et~al.(2019)Feist, Grieco, and Groce]{feist2019}
+Josselin Feist, Gustavo Grieco, and Alex Groce.
+\newblock Slither: A static analysis framework for smart contracts.
+\newblock In \emph{Proceedings of the 2nd International Workshop on Emerging
+  Trends in Software Engineering for Blockchain}, pages 8--15. IEEE, 2019.
+
+\bibitem[Torres et~al.(2019)Torres, Steichen, and State]{torres2019}
+Christof~Ferreira Torres, Mathis Steichen, and Radu State.
+\newblock The art of the scam: Demystifying honeypots in {Ethereum} smart
+  contracts.
+\newblock In \emph{28th {USENIX} Security Symposium}, pages 1591--1607, 2019.
+
+\bibitem[Mothukuri et~al.(2024)Mothukuri, Parizi, and Massa]{mothukuri2024}
+Viraaji Mothukuri, Reza~M. Parizi, and James~L. Massa.
+\newblock {LLMSmartSec}: Smart contract security auditing with {LLM} and
+  annotated control flow graph.
+\newblock In \emph{2024 {IEEE} International Conference on Blockchain}, pages
+  434--441. IEEE, 2024.
+\newblock \url{https://doi.org/10.1109/Blockchain62396.2024.00064}.
+
+\bibitem[Sun et~al.(2024)Sun, Wu, Xue, Liu, Wang, Xu, Xie, and Liu]{sun2024}
+Yuqiang Sun, Daoyuan Wu, Yue Xue, Han Liu, Haijun Wang, Zhengzi Xu, Xiaofei
+  Xie, and Yang Liu.
+\newblock {GPTScan}: Detecting logic vulnerabilities in smart contracts by
+  combining {GPT} with program analysis.
+\newblock In \emph{Proceedings of the 46th {IEEE/ACM} International Conference
+  on Software Engineering}. ACM, 2024.
+
+\bibitem[Vogelsteller and Buterin(2015)]{vogelsteller2015}
+Fabian Vogelsteller and Vitalik Buterin.
+\newblock {EIP}-20: Token standard.
+\newblock Ethereum Improvement Proposals, no. 20, 2015.
+\newblock \url{https://eips.ethereum.org/EIPS/eip-20}.
+
+\bibitem[Wood(2014)]{wood2014}
+Gavin Wood.
+\newblock Ethereum: A secure decentralised generalised transaction ledger.
+\newblock Ethereum Yellow Paper, 2014.
+
+\bibitem[Mazorra et~al.(2022)Mazorra, Adan, and Daza]{mazorra2022}
+Bruno Mazorra, Victor Adan, and Vanesa Daza.
+\newblock Do not rug on me: Leveraging machine learning techniques for
+  automated scam detection.
+\newblock \emph{Mathematics}, 10\penalty0 (6):\penalty0 949, 2022.
+
+\bibitem[Cernera et~al.(2023)Cernera, La~Morgia, Mei, and Sassi]{cernera2023}
+Federico Cernera, Massimo La~Morgia, Alessandro Mei, and Francesco Sassi.
+\newblock Token spammers, rug pulls, and sniper bots: An analysis of the
+  ecosystem of tokens in {Ethereum} and in the {Binance} smart chain.
+\newblock In \emph{32nd {USENIX} Security Symposium}, pages 3349--3366, 2023.
+
+\bibitem[Zhou et~al.(2023)Zhou, Xiong, Ernstberger, Chaliasos, Wang, Wang, Qin,
+  Wattenhofer, Song, and Gervais]{zhou2023}
+Liyi Zhou, Xihan Xiong, Jens Ernstberger, Stefanos Chaliasos, Zhipeng Wang,
+  Ye~Wang, Kaihua Qin, Roger Wattenhofer, Dawn Song, and Arthur Gervais.
+\newblock {SoK}: Decentralized finance ({DeFi}) attacks.
+\newblock In \emph{2023 {IEEE} Symposium on Security and Privacy}, pages
+  2444--2461. IEEE, 2023.
+
+\bibitem[Chen et~al.(2018)Chen, Zheng, Cui, Ngai, Zheng, and Zhou]{chen2018}
+Weili Chen, Zibin Zheng, Jiahui Cui, Edith Ngai, Peilin Zheng, and Yuren Zhou.
+\newblock Detecting {Ponzi} schemes on {Ethereum}: Towards healthier blockchain
+  technology.
+\newblock In \emph{Proceedings of the 2018 World Wide Web Conference}, pages
+  1409--1418. ACM, 2018.
+
+\bibitem[Brent et~al.(2018)Brent, Jurisevic, Kong, Liu, Gauthier, Gramoli,
+  Holz, and Scholz]{brent2018}
+Lexi Brent, Anton Jurisevic, Michael Kong, Eric Liu, Francois Gauthier, Vincent
+  Gramoli, Ralph Holz, and Bernhard Scholz.
+\newblock Vandal: A scalable security analysis framework for smart contracts.
+\newblock arXiv:1809.03981, 2018.
+\newblock \url{https://arxiv.org/abs/1809.03981}.
+
+\bibitem[Kalra et~al.(2018)Kalra, Goel, Dhawan, and Sharma]{kalra2018}
+Sukrit Kalra, Seep Goel, Mohan Dhawan, and Subodh Sharma.
+\newblock {ZEUS}: Analyzing safety of smart contracts.
+\newblock In \emph{Network and Distributed System Security Symposium}, 2018.
+
+\bibitem[Mueller(2018)]{mueller2018}
+Bernhard Mueller.
+\newblock Smashing {Ethereum} smart contracts for fun and real profit.
+\newblock HITB Security Conference, 2018.
+
+\end{thebibliography}
